@@ -14,7 +14,9 @@ import (
 	"time"
 )
 
-// The gateway's own cap on a request body. Anything larger did not come from it.
+// The gateway's own cap on a request body. Anything larger did not come from
+// it: http.MaxBytesReader stops there, and the server closes the connection
+// after at most 256 KiB more rather than read the rest.
 const maxBodyBytes = 10 << 20
 
 // callTimeout matches the gateway's hard timeout on a creator call.
@@ -49,8 +51,8 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes+1))
-	if err != nil || len(body) > maxBodyBytes {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	if err != nil {
 		w.WriteHeader(http.StatusRequestEntityTooLarge)
 		return
 	}

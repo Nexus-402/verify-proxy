@@ -63,7 +63,7 @@ docker run -p 8080:8080 \
   -e UPSTREAM_URL=http://my-mcp-server:3000/mcp \
   -e NEXUS_REGISTERED_HOST=mcp.you.example \
   -e NEXUS_CREATOR_KEY=nx_crt_... -e NEXUS_PUBLIC_KEY=... \
-  ghcr.io/nexus-402/verify-proxy:latest
+  ghcr.io/nexus-402/verify-proxy:v1.1.1
 ```
 
 For a stdio server, the proxy and the server must run in one container:
@@ -71,7 +71,7 @@ build your server's image and copy the binary in.
 
 ```dockerfile
 FROM your-mcp-server-image
-COPY --from=ghcr.io/nexus-402/verify-proxy:latest /verify-proxy /usr/local/bin/verify-proxy
+COPY --from=ghcr.io/nexus-402/verify-proxy:v1.1.1 /verify-proxy /usr/local/bin/verify-proxy
 ENTRYPOINT ["verify-proxy", "--", "python", "server.py"]
 ```
 
@@ -108,6 +108,18 @@ ENTRYPOINT ["verify-proxy", "--", "python", "server.py"]
 If your server is public, anyone can call it directly, skipping the proxy
 and payment. The proxy cannot prevent that; only where you bind your server
 can.
+
+Set `UPSTREAM_URL` to your server's **exact** address. The proxy never follows
+a redirect, so if your server redirects `/mcp` to `/mcp/`, use `/mcp/`.
+
+## Make side effects idempotent
+
+The proxy passes on every request it verifies, and a signed request can be
+sent again, unchanged, for 60 seconds: the window
+limits a replay, it does not stop one. If your tool changes something (sends,
+buys, deletes), running the same call twice must do it once.
+The proxy does not pass `X-Correlation-ID` to your server, so let the
+arguments name the action (an order id, for example) and skip one already done.
 
 ## What a caller pays for
 

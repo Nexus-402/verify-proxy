@@ -87,7 +87,7 @@ func dialLegacy(ctx context.Context, client *http.Client, base string, onNotify 
 	if response.StatusCode != http.StatusOK {
 		drain(response)
 		stop()
-		return nil, unreachable("event stream: HTTP %d; the upstream speaks neither MCP HTTP transport", response.StatusCode)
+		return nil, unreachable("event stream: %v; no MCP HTTP transport answered", statusError{response.StatusCode})
 	}
 	u := &legacyUpstream{client: client, url: base, onNotify: onNotify, stop: stop}
 	endpoint := make(chan string, 1)

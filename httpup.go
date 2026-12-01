@@ -36,13 +36,27 @@ type httpUpstream struct {
 }
 
 func newHTTPUpstream(url string, onNotify func(string)) *httpUpstream {
-	return &httpUpstream{url: url, client: &http.Client{}, onNotify: onNotify}
+	// No redirect is followed, by either transport: it names another address,
+	// and a 307 or 308 would send the caller's arguments there. The redirect
+	// itself becomes the answer, and statusError reports it.
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	return &httpUpstream{url: url, client: client, onNotify: onNotify}
 }
 
 // statusError is an HTTP answer that carried no JSON-RPC message.
 type statusError struct{ code int }
 
-func (e statusError) Error() string { return "upstream answered HTTP " + strconv.Itoa(e.code) }
+func (e statusError) Error() string {
+	text := "upstream answered HTTP " + strconv.Itoa(e.code)
+	switch e.code {
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther,
+		http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+		return text + ", a redirect, which the proxy does not follow: set UPSTREAM_URL to your server's exact address"
+	}
+	return text
+}
 
 func (u *httpUpstream) call(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	for attempt := 0; ; attempt++ {
